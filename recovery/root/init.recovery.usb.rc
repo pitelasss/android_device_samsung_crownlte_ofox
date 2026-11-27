@@ -1,4 +1,8 @@
 on init
+    # Samsung 4.9 kernel: use the synchronous FunctionFS MTP handle. The AIO
+    # handle (default) breaks at the end of big transfers: "Malformed MTP
+    # request packet", the MTP endpoints close and the phone reconnects.
+    setprop sys.usb.ffs.aio_compat 1
     mkdir /config
     mount configfs none /config
     mkdir /config/usb_gadget/g1 0770 shell shell
