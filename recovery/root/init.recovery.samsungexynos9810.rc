@@ -2,8 +2,18 @@ on fs
     wait /dev/block/platform/11120000.ufs
     symlink /dev/block/platform/11120000.ufs /dev/block/bootdevice
 
+# Start the health HAL a few seconds after boot. Started together with TWRP,
+# it looks into /vendor exactly while TWRP has /vendor mounted (fstab and
+# keymaster version), so TWRP's unmount fails with "Device or resource busy".
+service health-hal-late /system/bin/sh -c "sleep 6; setprop ctl.start health-hal-2-1"
+    user root
+    group root
+    seclabel u:r:recovery:s0
+    oneshot
+    disabled
+
 on boot
-    start health-hal-2-1
+    start health-hal-late
 
 service otg-detect /system/bin/sh /system/bin/otg-detect.sh
     user root
