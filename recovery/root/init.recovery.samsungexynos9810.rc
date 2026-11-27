@@ -27,3 +27,14 @@ on boot
 on shutdown
     stop led-charge
     write /sys/class/sec/led/led_pattern 0
+
+# Reopen the touchscreen once sec_ts is ready (fix for replacement panels)
+service tsp-reopen /system/bin/sh /system/bin/tsp-reopen.sh
+    user root
+    group root
+    seclabel u:r:recovery:s0
+    oneshot
+    disabled
+
+on boot
+    start tsp-reopen
