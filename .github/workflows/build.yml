@@ -51,25 +51,29 @@ jobs:
           mka adbd recoveryimage 2>&1 | tee $GITHUB_WORKSPACE/build.log
           [ ${PIPESTATUS[0]} -eq 0 ] || exit 1
           test -f out/target/product/crownlte/recovery/root/system/bin/recovery || { echo "ERRO: binario recovery em falta no ramdisk"; exit 1; }
-      - name: Repack for Samsung (DTBH) and make Odin tar
+      - name: Repack for Samsung (F and N) and make Odin tars
         run: |
           cd ~/fox
           IMG=$(ls out/target/product/crownlte/OrangeFox*.img 2>/dev/null | head -1)
           [ -n "$IMG" ] || IMG=out/target/product/crownlte/recovery.img
           echo "input: $IMG"
-          mkdir -p $GITHUB_WORKSPACE/out
-          python3 device/samsung/crownlte/ofox_repack.py "$IMG" device/samsung/crownlte/prebuilt/dtb.img $GITHUB_WORKSPACE/out/recovery.img "SRPRA04A005KU"
-          cd $GITHUB_WORKSPACE/out
-          tar -H ustar -cf OrangeFox-crownlte.tar recovery.img
+          D=device/samsung/crownlte
+          mkdir -p $GITHUB_WORKSPACE/out && cd $GITHUB_WORKSPACE/out
+          for V in F N; do
+            python3 ~/fox/$D/ofox_repack.py ~/fox/$IMG ~/fox/$D/prebuilt/$V/Image ~/fox/$D/prebuilt/$V/dtb.img recovery-$V.img "SRPRA04A005KU"
+            cp recovery-$V.img recovery.img
+            tar -H ustar -cf OrangeFox-crownlte-$V.tar recovery.img
+            rm recovery.img
+          done
           ls -l
-      - name: Make flashable OrangeFox zip
+      - name: Make flashable OrangeFox zip (F and N in one zip)
         run: |
           cd $GITHUB_WORKSPACE/out
           rm -rf z && mkdir -p z/META-INF/com/google/android
           sed "s/@BUILD@/#${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7}) $(date -u +%Y-%m-%d)/" $GITHUB_WORKSPACE/device-tree/installer/update-binary > z/META-INF/com/google/android/update-binary
           echo "# OrangeFox installer: see update-binary" > z/META-INF/com/google/android/updater-script
-          cp recovery.img z/
-          (cd z && sha256sum recovery.img > recovery.img.sha256 && zip -qr -X ../OrangeFox-crownlte.zip .)
+          cp recovery-F.img recovery-N.img z/
+          (cd z && sha256sum recovery-F.img > recovery-F.img.sha256 && sha256sum recovery-N.img > recovery-N.img.sha256 && zip -qr -X ../OrangeFox-crownlte.zip .)
           rm -rf z
           unzip -l OrangeFox-crownlte.zip
       - name: Collect log
@@ -83,14 +87,12 @@ jobs:
         with:
           name: orangefox-crownlte
           path: out/
-      - name: Publish image to the builds branch
+      - name: Publish images to the builds branch
         if: success()
         run: |
           mkdir -p $GITHUB_WORKSPACE/pub && cd $GITHUB_WORKSPACE/pub
-          cp $GITHUB_WORKSPACE/out/recovery.img .
-          cp $GITHUB_WORKSPACE/out/OrangeFox-crownlte.zip $GITHUB_WORKSPACE/out/OrangeFox-crownlte.tar .
-          sha256sum OrangeFox-crownlte.zip OrangeFox-crownlte.tar > SHA256SUMS
-          sha256sum recovery.img > recovery.img.sha256
+          cp $GITHUB_WORKSPACE/out/OrangeFox-crownlte.zip $GITHUB_WORKSPACE/out/OrangeFox-crownlte-F.tar $GITHUB_WORKSPACE/out/OrangeFox-crownlte-N.tar .
+          sha256sum OrangeFox-crownlte.zip OrangeFox-crownlte-F.tar OrangeFox-crownlte-N.tar > SHA256SUMS
           git init -q -b builds
           git add -A
           git -c user.name=github-actions -c user.email=actions@github.com commit -qm "build ${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7})"
