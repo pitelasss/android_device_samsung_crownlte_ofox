@@ -29,6 +29,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: device-tree
+      - name: Apply TW_INPUT_BLACKLIST (not passed to minuitwrp by the 12.1 soong build)
+        run: |
+          BL=$(sed -n 's/^TW_INPUT_BLACKLIST *:= *"\(.*\)"/\1/p' device-tree/BoardConfig.mk)
+          F=~/fox/bootable/recovery/minuitwrp/events.cpp
+          if [ -n "$BL" ] && ! grep -q "define TW_INPUT_BLACKLIST" $F; then
+            sed -i "1i #define TW_INPUT_BLACKLIST $BL" $F
+          fi
+          head -2 $F
       - name: Build
         run: |
           mkdir -p ~/fox/device/samsung
