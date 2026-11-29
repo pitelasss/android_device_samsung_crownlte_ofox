@@ -89,7 +89,7 @@ OF_NO_TREBLE_COMPATIBILITY_CHECK := 1
 OF_QUICK_BACKUP_LIST := /boot;/data;
 
 # S Pen "pad" (rato virtual) -> nao mostrar cursor do rato
-TW_INPUT_BLACKLIST := "sec_e-pen-pad\x0asec_virtual-e-pen"
+TW_INPUT_BLACKLIST := "sec_e-pen-pad sec_virtual-e-pen"
 
 # Samsung 9810: the torch is not a /sys/class/leds device -> hide the flashlight button
 OF_FLASHLIGHT_ENABLE := 0

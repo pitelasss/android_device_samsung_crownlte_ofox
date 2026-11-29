@@ -18,7 +18,9 @@ s = open(path).read()
 
 m = re.search(r'^TW_INPUT_BLACKLIST\s*:=\s*"(.*)"', open(board).read(), re.M)
 if m and 'define TW_INPUT_BLACKLIST' not in s:
-    s = '#define TW_INPUT_BLACKLIST %s\n' % m.group(1) + s
+    # BoardConfig uses spaces (a \\x0a there breaks soong.variables); minuitwrp splits on newline
+    bl = '\\x0a'.join(m.group(1).split())
+    s = '#define TW_INPUT_BLACKLIST %s\n' % bl + s
     print('blacklist:', m.group(1))
 
 anchor = ('\t// Handle keyboard events, value of 1 indicates key down, 0 indicates key up\n'
