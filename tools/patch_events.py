@@ -6,9 +6,13 @@
 2. The S Pen ("sec_e-pen") reports ABS_X/ABS_Y while hovering. minuitwrp has
    no hover concept, so hovering looked like a finger held down: the pen could
    only scroll, never tap. Only pass pen positions while BTN_TOUCH is down and
-   send a release when the pen leaves the screen.
+   send a release when the pen leaves the screen. Once the touchscreen has
+   sent ABS_MT_TRACKING_ID -1, minuitwrp only accepts a release marked "2",
+   so the pen release uses the same mode (otherwise the pen stayed pressed).
+3. gui.cpp (optional third argument): tap to wake. When the screen is off a
+   touch on the panel turns it back on (the lock overlay takes that touch).
 
-usage: patch_events.py path/to/events.cpp path/to/BoardConfig.mk
+usage: patch_events.py events.cpp BoardConfig.mk [gui.cpp]
 """
 import re
 import sys
@@ -33,21 +37,41 @@ pen = '''\t// S Pen: ignore hover, only track the pen while it touches the scree
 \t\tif (ev->type == EV_KEY && ev->code == BTN_TOUCH) {
 \t\t\tpen_down = ev->value;
 \t\t\tif (!pen_down)
-\t\t\t\ttouchReleaseOnNextSynReport = 1;
+\t\t\t\ttouchReleaseOnNextSynReport = use_tracking_id_negative_as_touch_release ? 2 : 1;
 \t\t\treturn 1;
 \t\t}
 \t\tif (ev->type == EV_KEY)
 \t\t\treturn 1;
 \t\tif (ev->type == EV_ABS && !pen_down)
 \t\t\treturn 1;
+\t\tif (ev->type == EV_ABS && ev->code != ABS_X && ev->code != ABS_Y) {
+\t\t\t// pressure/tilt only: not a release
+\t\t\tlastWasSynReport = 0;
+\t\t\treturn 1;
+\t\t}
 \t\tif (ev->type == EV_SYN && !pen_down && !touchReleaseOnNextSynReport)
 \t\t\treturn 1;
 \t}
 
 '''
-if 'S Pen: ignore hover' not in s:
+if 'S Pen: ignore hover' not in s:  # applied once per fresh checkout
     if s.count(anchor) != 1:
         sys.exit('events.cpp: anchor not found, S Pen patch NOT applied')
     s = s.replace(anchor, pen + anchor)
     print('S Pen hover patch applied')
 open(path, 'w').write(s)
+
+if len(sys.argv) > 3:
+    gpath = sys.argv[3]
+    g = open(gpath).read()
+    ganchor = '#ifndef TW_NO_SCREEN_BLANK\n\tif (!blankTimer.isScreenOff()) {\n'
+    wake = ('\t// Tap to wake: a touch on the panel turns the screen back on\n'
+            '\tif (blankTimer.isScreenOff() && ev.type == EV_ABS && ev.code != 0)\n'
+            '\t\tblankTimer.resetTimerAndUnblank();\n\n')
+    if 'Tap to wake' not in g:
+        if g.count(ganchor) != 1:
+            print('WARNING: gui.cpp anchor not found, tap to wake NOT applied')
+        else:
+            g = g.replace(ganchor, wake + ganchor)
+            open(gpath, 'w').write(g)
+            print('tap to wake patch applied')
