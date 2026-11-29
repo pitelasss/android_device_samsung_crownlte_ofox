@@ -36,14 +36,25 @@ pen = '''\t// S Pen: ignore hover, only track the pen while it touches the scree
 \t\tstatic int pen_down = 0;
 \t\tif (ev->type == EV_KEY && ev->code == BTN_TOUCH) {
 \t\t\tpen_down = ev->value;
-\t\t\tif (!pen_down)
+\t\t\tif (pen_down) {
+\t\t\t\t// the kernel only sends X/Y when they change: a tap without
+\t\t\t\t// movement has none, so use the last hover position
+\t\t\t\te->p.synced |= 0x03;
+\t\t\t\tlastWasSynReport = 0;
+\t\t\t} else
 \t\t\t\ttouchReleaseOnNextSynReport = use_tracking_id_negative_as_touch_release ? 2 : 1;
 \t\t\treturn 1;
 \t\t}
 \t\tif (ev->type == EV_KEY)
 \t\t\treturn 1;
-\t\tif (ev->type == EV_ABS && !pen_down)
+\t\tif (ev->type == EV_ABS && !pen_down) {
+\t\t\t// hovering: remember where the pen is, but do not touch
+\t\t\tif (ev->code == ABS_X)
+\t\t\t\te->p.x = ev->value;
+\t\t\telse if (ev->code == ABS_Y)
+\t\t\t\te->p.y = ev->value;
 \t\t\treturn 1;
+\t\t}
 \t\tif (ev->type == EV_ABS && ev->code != ABS_X && ev->code != ABS_Y) {
 \t\t\t// pressure/tilt only: not a release
 \t\t\tlastWasSynReport = 0;
