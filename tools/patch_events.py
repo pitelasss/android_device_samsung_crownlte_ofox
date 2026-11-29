@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Patch minuitwrp/events.cpp for the Note 9 S Pen (TWRP / OrangeFox 12.1).
 
-1. TW_INPUT_BLACKLIST from BoardConfig.mk is not passed to minuitwrp by the
-   12.1 soong build, so define it here (the S Pen DeX pad was seen as a mouse).
+1. TW_INPUT_BLACKLIST reaches minuitwrp quoted, and EXPAND() keeps the quotes,
+   so no name matched (the S Pen DeX pad was seen as a mouse). Redefine it.
 2. The S Pen ("sec_e-pen") reports ABS_X/ABS_Y while hovering. minuitwrp has
    no hover concept, so hovering looked like a finger held down: the pen could
    only scroll, never tap. Only pass pen positions while BTN_TOUCH is down and
@@ -20,7 +20,9 @@ m = re.search(r'^TW_INPUT_BLACKLIST\s*:=\s*"(.*)"', open(board).read(), re.M)
 if m and 'define TW_INPUT_BLACKLIST' not in s:
     # BoardConfig uses spaces (a \\x0a there breaks soong.variables); minuitwrp splits on newline
     bl = '\\x0a'.join(m.group(1).split())
-    s = '#define TW_INPUT_BLACKLIST %s\n' % bl + s
+    # soong passes it quoted (-DTW_INPUT_BLACKLIST="..."), and EXPAND() then keeps the
+    # quotes inside the string, so no device name ever matched: redefine it unquoted.
+    s = '#undef TW_INPUT_BLACKLIST\n#define TW_INPUT_BLACKLIST %s\n' % bl + s
     print('blacklist:', m.group(1))
 
 anchor = ('\t// Handle keyboard events, value of 1 indicates key down, 0 indicates key up\n'
